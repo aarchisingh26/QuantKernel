@@ -1,0 +1,10 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+ignore = ["N813"]
+
+[lint.isort]
+known-first-party = ["quantkernel_ref"]
+known-local-folder = ["conftest", "quantlib_oracle"]

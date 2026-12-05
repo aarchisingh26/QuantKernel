@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  cpp:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [release, sanitize]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: cmake --preset ${{ matrix.preset }}
+        working-directory: cpp-engine
+      - run: cmake --build --preset ${{ matrix.preset }}
+        working-directory: cpp-engine
+      - run: ctest --preset ${{ matrix.preset }}
+        working-directory: cpp-engine
+
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: cmake --preset debug -DQK_BUILD_TESTS=OFF -DQK_BUILD_BENCHMARKS=OFF
+        working-directory: cpp-engine
+      - run: clang-tidy -p build/debug src/*/*.cpp
+        working-directory: cpp-engine
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt && pip install -e "reference[validation]"
+      - run: ruff check reference scripts notebooks && ruff format --check reference scripts
+      - run: pytest
+        working-directory: reference
