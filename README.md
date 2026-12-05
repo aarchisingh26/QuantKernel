@@ -17,18 +17,19 @@ Crude oil isn't jet fuel, so even a perfect crude hedge leaves some basis risk. 
 - Greeks: delta, gamma, vega, theta, and separate domestic and foreign rho for FX
 - Finite-difference Greeks, used to check the analytical ones
 - A separate pure-Python version of every model, written independently of the C++ code so the two can check each other
-- Position handling: long/short, contract size, settlement currency
+- Typed contracts for FX options, futures options and FX forwards, valued with long/short, contract size and settlement currency
+- Domain checks that raise a structured error saying which field was wrong and why
 
 ## How it's checked
 
 Getting the maths right matters more than anything else here, so a lot of the work has gone into testing:
 
 - Both the C++ and Python versions are compared against QuantLib on 1,080 fixed cases, and the Python version on another 1,800 random contracts. Prices and Greeks agree to about 1e-10 relative error.
-- The Python models are also checked against 50-digit mpmath calculations, where they agree to 1e-12.
+- Both versions are also checked against 50-digit mpmath calculations, where they agree to 1e-12, and the C++ and Python engines are compared directly on 3,000 random contracts.
 - Put-call parity, no-arbitrage bounds, zero volatility, options at expiry, negative rates and nonsense inputs all have their own tests.
 - The analytical Greeks match finite differences. The [bump-size study](docs/validation/greeks_bump_study.csv) shows the usual trade-off: the error shrinks with smaller bumps until floating-point round-off takes over.
 
-Right now that's 51 C++ tests and 940 Python tests, all passing. The C++ code is also built with `-Werror`, clang-tidy and UndefinedBehaviorSanitizer.
+Right now that's 71 C++ tests and 951 Python tests, all passing. The C++ code is also built with `-Werror`, clang-tidy, and Address and UndefinedBehavior sanitizers.
 
 ## Running it
 
@@ -39,7 +40,7 @@ make setup
 make test
 ```
 
-Other useful targets are `make lint`, `make tidy`, `make bench` and `make cpp-ubsan`.
+Other useful targets are `make lint`, `make tidy`, `make bench`, `make bench-record` and `make cpp-ubsan`.
 
 If you'd rather not use Make:
 
@@ -77,7 +78,7 @@ qk::PricingResult result = engine->price(call);
 qk::PositionValuation position = qk::scale_to_position(result, 100'000.0, 1.0);
 ```
 
-That comes to about 0.0385 CAD per US dollar, or 3,852.57 CAD on 100,000 USD, with a delta of 0.45.
+That comes to about 0.0385 CAD per US dollar, or 3,852.57 CAD on 100,000 USD, with a delta of 0.45. On an M2 Pro one price with all Greeks takes about 35 ns ([benchmark data](docs/benchmarks/pricing_darwin_arm64.json)).
 
 The [notebook](notebooks/pricing_validation/01_reference_models.ipynb) goes through the same example in Python. It also covers a WTI futures option and compares the results with QuantLib.
 

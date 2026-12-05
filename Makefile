@@ -6,7 +6,7 @@ CTEST := $(VENV)/bin/ctest
 ENGINE := cpp-engine
 export PATH := $(VENV)/bin:$(PATH)
 
-.PHONY: setup cpp-build cpp-test cpp-ubsan cpp-asan tidy bench py-test lint golden bump-study test clean lock
+.PHONY: setup cpp-build cpp-test cpp-ubsan cpp-asan tidy bench bench-record py-test lint golden bump-study test clean lock
 
 setup:
 	$(PYTHON_BIN) -m venv $(VENV)
@@ -33,6 +33,15 @@ tidy: cpp-build
 
 bench: cpp-build
 	$(ENGINE)/build/release/quantkernel_benchmarks
+
+BENCH_OUT ?= docs/benchmarks/pricing_$(shell uname -s | tr A-Z a-z)_$(shell uname -m).json
+
+bench-record: cpp-build
+	$(ENGINE)/build/release/quantkernel_benchmarks \
+		--benchmark_repetitions=5 --benchmark_report_aggregates_only=true --benchmark_min_time=0.2s \
+		--benchmark_context="compiler=$$($(CXX) --version | head -1 | tr -d ','),flags=-O3 -DNDEBUG C++20 (CMake Release preset),cpu=$$(sysctl -n machdep.cpu.brand_string 2>/dev/null || grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)" \
+		--benchmark_out_format=json --benchmark_out=$(BENCH_OUT)
+	$(VENV)/bin/python -c "import json, platform, sys; p = sys.argv[1]; d = json.load(open(p)); d['context'].pop('host_name', None); d['context']['os'] = platform.platform(); open(p, 'w').write(json.dumps(d, indent=1) + '\\n')" $(BENCH_OUT)
 
 py-test:
 	cd reference && $(VENV)/bin/pytest

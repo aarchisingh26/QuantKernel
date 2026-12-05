@@ -42,6 +42,7 @@ add_library(quantkernel_core
     src/models/fx_forward.cpp
     src/engine/pricing_engine.cpp
     src/greeks/finite_difference.cpp
+    src/instruments/valuation.cpp
 )
 add_library(quantkernel::core ALIAS quantkernel_core)
 target_include_directories(quantkernel_core PUBLIC
@@ -54,6 +55,9 @@ set_target_properties(quantkernel_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(QK_BUILD_TOOLS)
     add_executable(qk_greeks_bump_study tools/greeks_bump_study.cpp)
     target_link_libraries(qk_greeks_bump_study PRIVATE quantkernel::core qk_warnings)
+
+    add_executable(qk_price tools/price_cli.cpp)
+    target_link_libraries(qk_price PRIVATE quantkernel::core qk_warnings)
 endif()
 
 include(FetchContent)
@@ -70,7 +74,7 @@ if(QK_BUILD_BENCHMARKS)
     set(BENCHMARK_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(googlebenchmark)
 
-    add_executable(quantkernel_benchmarks benchmarks/bench_normal.cpp)
+    add_executable(quantkernel_benchmarks benchmarks/bench_normal.cpp benchmarks/bench_pricing.cpp)
     target_link_libraries(quantkernel_benchmarks PRIVATE quantkernel::core qk_warnings benchmark::benchmark_main)
 endif()
 
@@ -94,6 +98,9 @@ if(QK_BUILD_TESTS)
         tests/test_engine.cpp
         tests/test_finite_difference.cpp
         tests/test_quantlib_reference.cpp
+        tests/test_high_precision_reference.cpp
+        tests/test_boundaries.cpp
+        tests/test_instruments.cpp
     )
     target_link_libraries(quantkernel_tests PRIVATE quantkernel::core qk_warnings GTest::gtest_main)
     target_compile_definitions(quantkernel_tests PRIVATE

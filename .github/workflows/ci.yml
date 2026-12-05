@@ -47,5 +47,9 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt && pip install -e "reference[validation]"
       - run: ruff check reference scripts notebooks && ruff format --check reference scripts
+      - run: cmake --preset release -DQK_BUILD_TESTS=OFF -DQK_BUILD_BENCHMARKS=OFF && cmake --build --preset release --target qk_price
+        working-directory: cpp-engine
       - run: pytest
         working-directory: reference
+        env:
+          QK_REQUIRE_CPP: "1"

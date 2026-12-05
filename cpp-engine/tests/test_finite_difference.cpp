@@ -48,17 +48,7 @@ TEST_P(FiniteDifferenceAgreement, AnalyticalGreeksMatchCentralDifferences) {
 
 INSTANTIATE_TEST_SUITE_P(AllModels, FiniteDifferenceAgreement,
                          ::testing::Values(Model::BlackScholes, Model::GarmanKohlhagen, Model::Black76),
-                         [](const auto& info) {
-                             switch (info.param) {
-                                 case Model::BlackScholes:
-                                     return std::string("BlackScholes");
-                                 case Model::GarmanKohlhagen:
-                                     return std::string("GarmanKohlhagen");
-                                 case Model::Black76:
-                                     return std::string("Black76");
-                             }
-                             return std::string("Unknown");
-                         });
+                         [](const auto& param_info) { return qk::test::model_test_name(param_info.param); });
 
 TEST(FiniteDifference, UsesOneSidedVegaNearZeroVolatility) {
     const auto engine = qk::make_engine(Model::BlackScholes);

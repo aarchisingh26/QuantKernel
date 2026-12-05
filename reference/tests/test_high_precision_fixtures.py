@@ -88,3 +88,12 @@ def test_fixture_file_is_not_stale() -> None:
     assert generator.option_cases() == DATA["options"]
     assert generator.forward_cases() == DATA["fx_forwards"]
     assert generator.normal_cases() == DATA["normal"]
+
+
+def test_cpp_fixture_csvs_match_json() -> None:
+    spec = importlib.util.spec_from_file_location("generate_high_precision_fixtures", GENERATOR)
+    assert spec is not None and spec.loader is not None
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    for name, text in generator.cpp_documents(DATA).items():
+        assert (generator.CPP_DATA_DIR / name).read_text() == text, name

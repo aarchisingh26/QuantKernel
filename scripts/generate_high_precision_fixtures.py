@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import itertools
 import json
 from collections.abc import Callable
@@ -129,12 +131,41 @@ def normal_cases() -> list[dict]:
     return [{"x": x, "cdf": _fmt(mp.ncdf(mp.mpf(x))), "pdf": _fmt(mp.npdf(mp.mpf(x)))} for x in NORMAL_POINTS]
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate 50-digit mpmath fixtures for the reference models.")
-    default = Path(__file__).resolve().parents[1] / "reference" / "tests" / "fixtures" / "high_precision.json"
-    parser.add_argument("--output", type=Path, default=default)
-    args = parser.parse_args()
-    payload = {
+REPO_ROOT = Path(__file__).resolve().parents[1]
+JSON_PATH = REPO_ROOT / "reference" / "tests" / "fixtures" / "high_precision.json"
+CPP_DATA_DIR = REPO_ROOT / "cpp-engine" / "tests" / "data"
+OPTION_COLUMNS = (
+    "model",
+    "option_type",
+    "underlying",
+    "strike",
+    "volatility",
+    "time_to_expiry",
+    "domestic_rate",
+    "foreign_rate",
+    "price",
+    "delta",
+    "gamma",
+    "vega",
+    "theta",
+    "rho_domestic",
+    "rho_foreign",
+)
+FORWARD_COLUMNS = (
+    "spot",
+    "domestic_rate",
+    "foreign_rate",
+    "time_to_maturity",
+    "contracted_rate",
+    "foreign_notional",
+    "forward_rate",
+    "long_present_value",
+)
+NORMAL_COLUMNS = ("x", "cdf", "pdf")
+
+
+def build_payload() -> dict:
+    return {
         "generator": "scripts/generate_high_precision_fixtures.py",
         "mpmath_version": mp.__version__,
         "working_precision_digits": mp.mp.dps,
@@ -143,9 +174,37 @@ def main() -> None:
         "fx_forwards": forward_cases(),
         "normal": normal_cases(),
     }
+
+
+def _csv(rows: list[dict], columns: tuple[str, ...]) -> str:
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: (repr(v) if isinstance(v, float) else v) for k, v in row.items()})
+    return buffer.getvalue()
+
+
+def cpp_documents(payload: dict) -> dict[str, str]:
+    return {
+        "high_precision_options.csv": _csv(payload["options"], OPTION_COLUMNS),
+        "high_precision_forwards.csv": _csv(payload["fx_forwards"], FORWARD_COLUMNS),
+        "high_precision_normal.csv": _csv(payload["normal"], NORMAL_COLUMNS),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Generate 50-digit mpmath fixtures for the reference models.")
+    parser.add_argument("--output", type=Path, default=JSON_PATH)
+    parser.add_argument("--cpp-data-dir", type=Path, default=CPP_DATA_DIR)
+    args = parser.parse_args()
+    payload = build_payload()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=1) + "\n")
-    print(f"mpmath {mp.__version__}: wrote {len(payload['options'])} option cases to {args.output}")
+    args.cpp_data_dir.mkdir(parents=True, exist_ok=True)
+    for name, text in cpp_documents(payload).items():
+        (args.cpp_data_dir / name).write_text(text)
+    print(f"mpmath {mp.__version__}: wrote {len(payload['options'])} option cases to {args.output} and C++ CSVs")
 
 
 if __name__ == "__main__":

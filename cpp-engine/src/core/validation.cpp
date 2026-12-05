@@ -1,19 +1,32 @@
 #include "quantkernel/core/validation.hpp"
 
 #include <cmath>
-#include <stdexcept>
 #include <string>
 
 namespace qk {
 
 namespace {
 
-[[noreturn]] void fail(std::string_view context, std::string_view field, std::string_view requirement) {
+std::string format_message(std::string_view context, std::string_view field, std::string_view requirement) {
     std::string message;
     message.append(context).append(": ").append(field).append(" must be ").append(requirement);
-    throw std::invalid_argument(message);
+    return message;
 }
 
+[[noreturn]] void fail(std::string_view context, std::string_view field, std::string_view requirement) {
+    raise_validation_error(context, field, requirement);
+}
+
+}
+
+ValidationError::ValidationError(std::string_view context, std::string_view field, std::string_view requirement)
+    : std::invalid_argument(format_message(context, field, requirement)),
+      context_(context),
+      field_(field),
+      requirement_(requirement) {}
+
+void raise_validation_error(std::string_view context, std::string_view field, std::string_view requirement) {
+    throw ValidationError(context, field, requirement);
 }
 
 void require_finite(double value, std::string_view context, std::string_view field) {

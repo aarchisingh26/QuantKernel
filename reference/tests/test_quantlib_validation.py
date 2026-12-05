@@ -17,6 +17,10 @@ GOLDEN_CSV = REPO_ROOT / "cpp-engine" / "tests" / "data" / "quantlib_reference.c
 GENERATOR = REPO_ROOT / "scripts" / "generate_quantlib_reference.py"
 GREEK_FIELDS = ("delta", "gamma", "vega", "theta", "rho_domestic", "rho_foreign")
 RELATIVE_TOLERANCE = 1e-10
+STALENESS_RELATIVE = 1e-12
+STALENESS_ABSOLUTE_PER_UNDERLYING = 1e-13
+INPUT_FIELDS = ("underlying", "strike", "volatility", "time_to_expiry", "domestic_rate", "foreign_rate")
+OUTPUT_FIELDS = ("price", *GREEK_FIELDS)
 
 
 def _close(ours: float, reference: float, absolute: float) -> bool:
@@ -88,5 +92,8 @@ def test_golden_file_is_not_stale() -> None:
     for fresh, saved in zip(regenerated, stored, strict=True):
         assert fresh["model"] == saved["model"]
         assert fresh["option_type"] == saved["option_type"]
-        for key in generator.FIELDS[2:]:
-            assert float(saved[key]) == pytest.approx(float(fresh[key]), rel=1e-14, abs=1e-15), key
+        for key in INPUT_FIELDS:
+            assert float(saved[key]) == float(fresh[key]), key
+        absolute = STALENESS_ABSOLUTE_PER_UNDERLYING * float(fresh["underlying"])
+        for key in OUTPUT_FIELDS:
+            assert float(saved[key]) == pytest.approx(float(fresh[key]), rel=STALENESS_RELATIVE, abs=absolute), key

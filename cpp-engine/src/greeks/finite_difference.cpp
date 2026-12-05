@@ -2,7 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
+
+#include "quantkernel/core/validation.hpp"
 
 namespace qk {
 
@@ -10,10 +11,10 @@ namespace {
 
 void validate_bumps(const BumpSizes& bumps) {
     if (bumps.underlying_relative <= 0.0 || bumps.underlying_relative >= 1.0 || std::isnan(bumps.underlying_relative)) {
-        throw std::invalid_argument("finite_difference_greeks: underlying_relative must lie in (0, 1)");
+        raise_validation_error("finite_difference_greeks", "underlying_relative", "in (0, 1)");
     }
     if (!(bumps.volatility > 0.0) || !(bumps.rate > 0.0) || !(bumps.time > 0.0)) {
-        throw std::invalid_argument("finite_difference_greeks: bump sizes must be strictly positive");
+        raise_validation_error("finite_difference_greeks", "bump sizes", "strictly positive");
     }
 }
 
