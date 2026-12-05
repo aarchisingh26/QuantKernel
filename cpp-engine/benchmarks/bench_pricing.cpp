@@ -123,6 +123,38 @@ void BM_FxForwardContract(benchmark::State& state) {
     state.SetItemsProcessed(state.iterations());
 }
 
+void BM_ImpliedVolatility(benchmark::State& state) {
+    const auto model = static_cast<qk::Model>(state.range(0));
+    const auto method = static_cast<qk::SolverMethod>(state.range(1));
+    const std::unique_ptr<qk::PricingEngine> engine = qk::make_engine(model);
+    const std::vector<qk::OptionInputs> inputs = book(model, 256);
+    std::vector<double> targets;
+    targets.reserve(inputs.size());
+    for (const auto& in : inputs) {
+        targets.push_back(engine->price(in).price);
+    }
+    std::int64_t iterations = 0;
+    for (auto _ : state) {
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            qk::ImpliedVolatilityResult r = qk::implied_volatility(*engine, targets[i], inputs[i], method);
+            iterations += r.iterations;
+            benchmark::DoNotOptimize(r);
+        }
+    }
+    state.SetItemsProcessed(state.iterations() * static_cast<std::int64_t>(inputs.size()));
+    state.counters["iterations_per_solve"] = benchmark::Counter(
+        static_cast<double>(iterations) / static_cast<double>(state.iterations() * static_cast<std::int64_t>(inputs.size())));
+}
+
+void solvers(benchmark::internal::Benchmark* b) {
+    b->ArgNames({"model", "method"});
+    for (auto m : {qk::Model::BlackScholes, qk::Model::GarmanKohlhagen, qk::Model::Black76}) {
+        for (auto method : {qk::SolverMethod::Bisection, qk::SolverMethod::Newton}) {
+            b->Args({static_cast<std::int64_t>(m), static_cast<std::int64_t>(method)});
+        }
+    }
+}
+
 void models(benchmark::internal::Benchmark* b) {
     b->ArgName("model");
     for (auto m : {qk::Model::BlackScholes, qk::Model::GarmanKohlhagen, qk::Model::Black76}) {
@@ -147,3 +179,4 @@ BENCHMARK(BM_FiniteDifferenceGreeks)->Apply(models);
 BENCHMARK(BM_BatchBook)->Apply(books);
 BENCHMARK(BM_FxOptionContract);
 BENCHMARK(BM_FxForwardContract);
+BENCHMARK(BM_ImpliedVolatility)->Apply(solvers);

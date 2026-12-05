@@ -23,6 +23,36 @@ double parse(const std::string& text) {
     return std::strtod(text.c_str(), nullptr);
 }
 
+void solve_line(const std::vector<std::string>& f) {
+    if (f.size() != 10) {
+        std::printf("error,malformed,expected 10 fields\n");
+        return;
+    }
+    const auto model = qk::parse_model(f[1]);
+    if (!model) {
+        std::printf("error,model,unknown model\n");
+        return;
+    }
+    const qk::OptionInputs inputs{
+        .type = f[2] == "call" ? qk::OptionType::Call : qk::OptionType::Put,
+        .underlying = parse(f[4]),
+        .strike = parse(f[5]),
+        .volatility = 0.0,
+        .time_to_expiry = parse(f[6]),
+        .domestic_rate = parse(f[7]),
+        .foreign_rate = parse(f[8]),
+    };
+    const qk::SolverMethod method = f[9] == "bisection" ? qk::SolverMethod::Bisection : qk::SolverMethod::Newton;
+    try {
+        const auto engine = qk::make_engine(*model);
+        const qk::ImpliedVolatilityResult r = qk::implied_volatility(*engine, parse(f[3]), inputs, method);
+        std::printf("ok,%s,%.17g,%d,%d\n", std::string(qk::to_string(r.status)).c_str(), r.volatility, r.iterations,
+                    r.bisection_steps);
+    } catch (const qk::ValidationError& error) {
+        std::printf("error,%s,%s\n", error.field().c_str(), error.requirement().c_str());
+    }
+}
+
 }
 
 int main() {
@@ -32,6 +62,10 @@ int main() {
             continue;
         }
         const std::vector<std::string> f = split(line);
+        if (!f.empty() && f[0] == "iv") {
+            solve_line(f);
+            continue;
+        }
         if (f.size() != 8) {
             std::printf("error,malformed,expected 8 fields\n");
             continue;

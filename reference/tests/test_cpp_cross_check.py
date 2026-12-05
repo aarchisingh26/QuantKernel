@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from quantkernel_ref.implied_volatility import IVStatus, SolverMethod, SolverSettings, implied_volatility
 from quantkernel_ref.types import OptionInputs, OptionType
 
 from conftest import PRICERS, UNDERLYINGS
@@ -127,3 +128,54 @@ def test_both_implementations_reject_the_same_invalid_inputs(model: str, inputs:
     out = _run([(model, inputs)])[0]
     assert out[0] == "error"
     assert out[1] in str(python_error.value)
+
+
+@pytest.mark.parametrize("method", [SolverMethod.NEWTON, SolverMethod.BISECTION], ids=lambda m: m.value)
+def test_cpp_implied_volatility_agrees_with_python_reference(method: SolverMethod) -> None:
+    rng = random.Random(29)
+    cases = []
+    for model, inputs in _random_contracts(7, 400):
+        true_vol = rng.uniform(0.01, 2.5)
+        priced = inputs.with_changes(volatility=true_vol, time_to_expiry=max(inputs.time_to_expiry, 1e-3))
+        target = PRICERS[model](priced).price * rng.choice([1.0, 1.0, 1.0, 0.5, 1.5])
+        cases.append((model, priced, target))
+    lines = [
+        ",".join(
+            [
+                "iv",
+                model,
+                inputs.option_type.value,
+                repr(target),
+                *(
+                    repr(v)
+                    for v in (
+                        inputs.underlying,
+                        inputs.strike,
+                        inputs.time_to_expiry,
+                        inputs.domestic_rate,
+                        inputs.foreign_rate,
+                    )
+                ),
+                method.value,
+            ]
+        )
+        for model, inputs, target in cases
+    ]
+    completed = subprocess.run(
+        [str(_cli())], input="\n".join(lines) + "\n", capture_output=True, text=True, check=True, timeout=120
+    )
+    rows = [line.split(",") for line in completed.stdout.splitlines()]
+    assert len(rows) == len(cases)
+    statuses = set()
+    for (model, inputs, target), row in zip(cases, rows, strict=True):
+        assert row[0] == "ok", row
+        ours = implied_volatility(model, target, inputs, method)
+        statuses.add(ours.status)
+        assert row[1] == ours.status.value, (model, inputs, target)
+        if ours.converged:
+            guaranteed = max(1e-10, 2.0 * SolverSettings().price_tolerance / ours.vega)
+            assert abs(float(row[2]) - ours.volatility) <= guaranteed, (model, inputs, target)
+            assert abs(int(row[3]) - ours.iterations) <= 1
+            assert int(row[4]) == ours.bisection_steps
+    assert {IVStatus.CONVERGED, IVStatus.NOT_IDENTIFIABLE} <= statuses
+    assert statuses & {IVStatus.BELOW_LOWER_BOUND, IVStatus.ABOVE_UPPER_BOUND}

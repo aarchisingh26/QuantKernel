@@ -43,6 +43,7 @@ add_library(quantkernel_core
     src/engine/pricing_engine.cpp
     src/greeks/finite_difference.cpp
     src/instruments/valuation.cpp
+    src/volatility/implied_volatility.cpp
 )
 add_library(quantkernel::core ALIAS quantkernel_core)
 target_include_directories(quantkernel_core PUBLIC
@@ -101,6 +102,7 @@ if(QK_BUILD_TESTS)
         tests/test_high_precision_reference.cpp
         tests/test_boundaries.cpp
         tests/test_instruments.cpp
+        tests/test_implied_volatility.cpp
     )
     target_link_libraries(quantkernel_tests PRIVATE quantkernel::core qk_warnings GTest::gtest_main)
     target_compile_definitions(quantkernel_tests PRIVATE
