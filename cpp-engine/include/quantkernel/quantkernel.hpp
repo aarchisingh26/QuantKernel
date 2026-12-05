@@ -12,4 +12,6 @@
 #include "quantkernel/models/black_scholes.hpp"
 #include "quantkernel/models/fx_forward.hpp"
 #include "quantkernel/models/garman_kohlhagen.hpp"
+#include "quantkernel/montecarlo/monte_carlo.hpp"
+#include "quantkernel/random/xoshiro256.hpp"
 #include "quantkernel/volatility/implied_volatility.hpp"

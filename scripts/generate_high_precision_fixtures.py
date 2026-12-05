@@ -131,6 +131,57 @@ def normal_cases() -> list[dict]:
     return [{"x": x, "cdf": _fmt(mp.ncdf(mp.mpf(x))), "pdf": _fmt(mp.npdf(mp.mpf(x)))} for x in NORMAL_POINTS]
 
 
+INVERSE_NORMAL_POINTS = (
+    1e-300,
+    1e-100,
+    1e-20,
+    2.0**-54,
+    1e-10,
+    1e-5,
+    0.001,
+    0.02,
+    0.0749,
+    0.075,
+    0.0751,
+    0.2,
+    0.3,
+    0.45,
+    0.5,
+    0.55,
+    0.7,
+    0.8,
+    0.9249,
+    0.925,
+    0.9251,
+    0.975,
+    0.999,
+    1.0 - 1e-5,
+    1.0 - 1e-10,
+    1.0 - 2.0**-53,
+)
+
+
+def _lower_tail_ppf(target: mp.mpf) -> mp.mpf:
+    guess = -mp.sqrt(-2 * mp.log(target)) if target < mp.mpf("0.01") else mp.sqrt(2) * mp.erfinv(2 * target - 1)
+    log_target = mp.log(target)
+    root = mp.findroot(lambda x: mp.log(mp.ncdf(x)) - log_target, guess)
+    assert abs(mp.ncdf(root) / target - 1) < mp.mpf(10) ** -40
+    return root
+
+
+def _ppf(p: float) -> mp.mpf:
+    target = mp.mpf(p)
+    if target == mp.mpf("0.5"):
+        return mp.mpf(0)
+    if target < mp.mpf("0.5"):
+        return _lower_tail_ppf(target)
+    return -_lower_tail_ppf(1 - target)
+
+
+def inverse_normal_cases() -> list[dict]:
+    return [{"p": p, "ppf": _fmt(_ppf(p))} for p in INVERSE_NORMAL_POINTS]
+
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 JSON_PATH = REPO_ROOT / "reference" / "tests" / "fixtures" / "high_precision.json"
 CPP_DATA_DIR = REPO_ROOT / "cpp-engine" / "tests" / "data"
@@ -162,6 +213,7 @@ FORWARD_COLUMNS = (
     "long_present_value",
 )
 NORMAL_COLUMNS = ("x", "cdf", "pdf")
+INVERSE_NORMAL_COLUMNS = ("p", "ppf")
 
 
 def build_payload() -> dict:
@@ -173,6 +225,7 @@ def build_payload() -> dict:
         "options": option_cases(),
         "fx_forwards": forward_cases(),
         "normal": normal_cases(),
+        "inverse_normal": inverse_normal_cases(),
     }
 
 
@@ -190,6 +243,7 @@ def cpp_documents(payload: dict) -> dict[str, str]:
         "high_precision_options.csv": _csv(payload["options"], OPTION_COLUMNS),
         "high_precision_forwards.csv": _csv(payload["fx_forwards"], FORWARD_COLUMNS),
         "high_precision_normal.csv": _csv(payload["normal"], NORMAL_COLUMNS),
+        "high_precision_inverse_normal.csv": _csv(payload["inverse_normal"], INVERSE_NORMAL_COLUMNS),
     }
 
 

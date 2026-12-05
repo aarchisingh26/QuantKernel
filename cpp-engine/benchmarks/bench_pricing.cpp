@@ -155,6 +155,50 @@ void solvers(benchmark::internal::Benchmark* b) {
     }
 }
 
+void BM_Xoshiro256Uniform(benchmark::State& state) {
+    qk::random::Xoshiro256StarStar generator(1);
+    for (auto _ : state) {
+        double u = generator.uniform();
+        benchmark::DoNotOptimize(u);
+    }
+    state.SetItemsProcessed(state.iterations());
+}
+
+void BM_InverseNormal(benchmark::State& state) {
+    qk::random::Xoshiro256StarStar generator(1);
+    for (auto _ : state) {
+        double z = generator.normal();
+        benchmark::DoNotOptimize(z);
+    }
+    state.SetItemsProcessed(state.iterations());
+}
+
+void BM_MonteCarlo(benchmark::State& state) {
+    const auto model = static_cast<qk::Model>(state.range(0));
+    const qk::OptionInputs in = atm(model);
+    const qk::MonteCarloSettings settings{
+        .paths = static_cast<std::uint64_t>(state.range(1)),
+        .time_steps = static_cast<std::uint32_t>(state.range(2)),
+        .seed = 42,
+        .confidence_level = 0.95,
+    };
+    for (auto _ : state) {
+        qk::MonteCarloResult r = qk::monte_carlo_price(model, in, settings);
+        benchmark::DoNotOptimize(r);
+    }
+    state.SetItemsProcessed(state.iterations() * state.range(1) * state.range(2));
+    state.SetLabel("items = normal draws");
+}
+
+void simulations(benchmark::internal::Benchmark* b) {
+    b->ArgNames({"model", "paths", "steps"});
+    for (auto m : {qk::Model::BlackScholes, qk::Model::GarmanKohlhagen, qk::Model::Black76}) {
+        b->Args({static_cast<std::int64_t>(m), 1'000'000, 1});
+    }
+    b->Args({static_cast<std::int64_t>(qk::Model::GarmanKohlhagen), 100'000, 12});
+    b->Unit(benchmark::kMillisecond);
+}
+
 void models(benchmark::internal::Benchmark* b) {
     b->ArgName("model");
     for (auto m : {qk::Model::BlackScholes, qk::Model::GarmanKohlhagen, qk::Model::Black76}) {
@@ -180,3 +224,6 @@ BENCHMARK(BM_BatchBook)->Apply(books);
 BENCHMARK(BM_FxOptionContract);
 BENCHMARK(BM_FxForwardContract);
 BENCHMARK(BM_ImpliedVolatility)->Apply(solvers);
+BENCHMARK(BM_Xoshiro256Uniform);
+BENCHMARK(BM_InverseNormal);
+BENCHMARK(BM_MonteCarlo)->Apply(simulations);

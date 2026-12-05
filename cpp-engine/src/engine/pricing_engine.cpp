@@ -8,6 +8,18 @@
 
 namespace qk {
 
+double carry_yield(Model model, const OptionInputs& inputs) noexcept {
+    switch (model) {
+        case Model::BlackScholes:
+            return 0.0;
+        case Model::GarmanKohlhagen:
+            return inputs.foreign_rate;
+        case Model::Black76:
+            return inputs.domestic_rate;
+    }
+    return 0.0;
+}
+
 PricingResult BlackScholesEngine::price(const OptionInputs& inputs) const {
     return black_scholes::price(inputs);
 }

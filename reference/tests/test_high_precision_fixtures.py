@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from quantkernel_ref import fx_forward
-from quantkernel_ref.normal import norm_cdf, norm_pdf
+from quantkernel_ref.normal import norm_cdf, norm_pdf, norm_ppf
 from quantkernel_ref.types import OptionInputs, OptionType
 
 from conftest import PRICERS
@@ -88,6 +88,7 @@ def test_fixture_file_is_not_stale() -> None:
     assert generator.option_cases() == DATA["options"]
     assert generator.forward_cases() == DATA["fx_forwards"]
     assert generator.normal_cases() == DATA["normal"]
+    assert generator.inverse_normal_cases() == DATA["inverse_normal"]
 
 
 def test_cpp_fixture_csvs_match_json() -> None:
@@ -97,3 +98,9 @@ def test_cpp_fixture_csvs_match_json() -> None:
     spec.loader.exec_module(generator)
     for name, text in generator.cpp_documents(DATA).items():
         assert (generator.CPP_DATA_DIR / name).read_text() == text, name
+
+
+@pytest.mark.parametrize("case", DATA["inverse_normal"], ids=lambda c: f"p{c['p']}")
+def test_inverse_normal_matches_50_digit_reference(case: dict) -> None:
+    expected = float(case["ppf"])
+    assert norm_ppf(case["p"]) == pytest.approx(expected, rel=2e-15, abs=1e-300)

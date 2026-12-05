@@ -8,6 +8,7 @@ from enum import Enum
 from scipy.optimize import brentq
 
 from quantkernel_ref import black76, black_scholes, garman_kohlhagen
+from quantkernel_ref.carry import carry_yield
 from quantkernel_ref.types import OptionInputs, OptionType, PricingResult
 from quantkernel_ref.validation import require_finite, validate_option_inputs
 
@@ -90,16 +91,6 @@ class ImpliedVolatilityError(ValueError):
     def __init__(self, result: ImpliedVolatilityResult) -> None:
         super().__init__(f"{CONTEXT}: {result.status.value} ({result.method.value})")
         self.result = result
-
-
-def carry_yield(model: str, inputs: OptionInputs) -> float:
-    if model == "black_scholes":
-        return 0.0
-    if model == "garman_kohlhagen":
-        return inputs.foreign_rate
-    if model == "black76":
-        return inputs.domestic_rate
-    raise ValueError(f"{CONTEXT}: unknown model {model!r}")
 
 
 def no_arbitrage_bounds(model: str, inputs: OptionInputs) -> PriceBounds:

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -21,6 +22,40 @@ std::vector<std::string> split(const std::string& line) {
 
 double parse(const std::string& text) {
     return std::strtod(text.c_str(), nullptr);
+}
+
+void monte_carlo_line(const std::vector<std::string>& f) {
+    if (f.size() != 12) {
+        std::printf("error,malformed,expected 12 fields\n");
+        return;
+    }
+    const auto model = qk::parse_model(f[1]);
+    if (!model) {
+        std::printf("error,model,unknown model\n");
+        return;
+    }
+    const qk::OptionInputs inputs{
+        .type = f[2] == "call" ? qk::OptionType::Call : qk::OptionType::Put,
+        .underlying = parse(f[3]),
+        .strike = parse(f[4]),
+        .volatility = parse(f[5]),
+        .time_to_expiry = parse(f[6]),
+        .domestic_rate = parse(f[7]),
+        .foreign_rate = parse(f[8]),
+    };
+    const qk::MonteCarloSettings settings{
+        .paths = std::strtoull(f[9].c_str(), nullptr, 10),
+        .time_steps = static_cast<std::uint32_t>(std::strtoul(f[10].c_str(), nullptr, 10)),
+        .seed = std::strtoull(f[11].c_str(), nullptr, 10),
+        .confidence_level = 0.95,
+    };
+    try {
+        const qk::MonteCarloResult r = qk::monte_carlo_price(*model, inputs, settings);
+        std::printf("ok,%.17g,%.17g,%.17g,%.17g,%llu\n", r.price, r.standard_error, r.confidence_lower,
+                    r.confidence_upper, static_cast<unsigned long long>(r.observations));
+    } catch (const qk::ValidationError& error) {
+        std::printf("error,%s,%s\n", error.field().c_str(), error.requirement().c_str());
+    }
 }
 
 void solve_line(const std::vector<std::string>& f) {
@@ -64,6 +99,10 @@ int main() {
         const std::vector<std::string> f = split(line);
         if (!f.empty() && f[0] == "iv") {
             solve_line(f);
+            continue;
+        }
+        if (!f.empty() && f[0] == "mc") {
+            monte_carlo_line(f);
             continue;
         }
         if (f.size() != 8) {

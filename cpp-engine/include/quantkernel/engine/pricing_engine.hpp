@@ -11,6 +11,8 @@ namespace qk {
 
 enum class Model : std::uint8_t { BlackScholes, GarmanKohlhagen, Black76 };
 
+[[nodiscard]] double carry_yield(Model model, const OptionInputs& inputs) noexcept;
+
 class PricingEngine {
 public:
     PricingEngine() = default;

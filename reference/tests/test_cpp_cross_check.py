@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from quantkernel_ref.implied_volatility import IVStatus, SolverMethod, SolverSettings, implied_volatility
+from quantkernel_ref.monte_carlo import MonteCarloSettings, price_european
 from quantkernel_ref.types import OptionInputs, OptionType
 
 from conftest import PRICERS, UNDERLYINGS
@@ -179,3 +180,34 @@ def test_cpp_implied_volatility_agrees_with_python_reference(method: SolverMetho
             assert int(row[4]) == ours.bisection_steps
     assert {IVStatus.CONVERGED, IVStatus.NOT_IDENTIFIABLE} <= statuses
     assert statuses & {IVStatus.BELOW_LOWER_BOUND, IVStatus.ABOVE_UPPER_BOUND}
+
+
+@pytest.mark.parametrize("model", list(UNDERLYINGS))
+@pytest.mark.parametrize("steps", [1, 4])
+def test_cpp_monte_carlo_matches_python_for_the_same_seed(model: str, steps: int) -> None:
+    s = UNDERLYINGS[model]
+    rf = 0.04 if model == "garman_kohlhagen" else 0.0
+    cases = [
+        OptionInputs(OptionType.CALL, s, s * 1.05, 0.25, 0.75, 0.03, rf),
+        OptionInputs(OptionType.PUT, s, s * 0.9, 0.6, 2.0, -0.01, rf),
+    ]
+    lines = []
+    for seed, inputs in enumerate(cases, start=11):
+        values = (inputs.underlying, inputs.strike, inputs.volatility, inputs.time_to_expiry)
+        rates = (inputs.domestic_rate, inputs.foreign_rate)
+        lines.append(
+            ",".join(["mc", model, inputs.option_type.value, *map(repr, values), *map(repr, rates)])
+            + f",20000,{steps},{seed}"
+        )
+    completed = subprocess.run(
+        [str(_cli())], input="\n".join(lines) + "\n", capture_output=True, text=True, check=True, timeout=120
+    )
+    rows = [line.split(",") for line in completed.stdout.splitlines()]
+    for seed, (inputs, row) in enumerate(zip(cases, rows, strict=True), start=11):
+        assert row[0] == "ok", row
+        ours = price_european(model, inputs, MonteCarloSettings(paths=20_000, time_steps=steps, seed=seed))
+        assert float(row[1]) == pytest.approx(ours.price, rel=1e-12)
+        assert float(row[2]) == pytest.approx(ours.standard_error, rel=1e-10)
+        assert float(row[3]) == pytest.approx(ours.confidence_lower, rel=1e-10)
+        assert float(row[4]) == pytest.approx(ours.confidence_upper, rel=1e-10)
+        assert int(row[5]) == ours.observations

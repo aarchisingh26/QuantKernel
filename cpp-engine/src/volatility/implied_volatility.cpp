@@ -178,18 +178,6 @@ double ImpliedVolatilityResult::value() const {
 ImpliedVolatilityError::ImpliedVolatilityError(const ImpliedVolatilityResult& result)
     : std::runtime_error(error_message(result)), result_(result) {}
 
-double carry_yield(Model model, const OptionInputs& inputs) noexcept {
-    switch (model) {
-        case Model::BlackScholes:
-            return 0.0;
-        case Model::GarmanKohlhagen:
-            return inputs.foreign_rate;
-        case Model::Black76:
-            return inputs.domestic_rate;
-    }
-    return 0.0;
-}
-
 PriceBounds no_arbitrage_bounds(Model model, const OptionInputs& inputs) {
     const double t = inputs.time_to_expiry;
     const double underlying_pv = inputs.underlying * std::exp(-carry_yield(model, inputs) * t);

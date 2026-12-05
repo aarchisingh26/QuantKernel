@@ -44,6 +44,8 @@ add_library(quantkernel_core
     src/greeks/finite_difference.cpp
     src/instruments/valuation.cpp
     src/volatility/implied_volatility.cpp
+    src/math/inverse_normal.cpp
+    src/montecarlo/monte_carlo.cpp
 )
 add_library(quantkernel::core ALIAS quantkernel_core)
 target_include_directories(quantkernel_core PUBLIC
@@ -103,6 +105,8 @@ if(QK_BUILD_TESTS)
         tests/test_boundaries.cpp
         tests/test_instruments.cpp
         tests/test_implied_volatility.cpp
+        tests/test_random.cpp
+        tests/test_monte_carlo.cpp
     )
     target_link_libraries(quantkernel_tests PRIVATE quantkernel::core qk_warnings GTest::gtest_main)
     target_compile_definitions(quantkernel_tests PRIVATE

@@ -64,8 +64,6 @@ private:
     ImpliedVolatilityResult result_;
 };
 
-[[nodiscard]] double carry_yield(Model model, const OptionInputs& inputs) noexcept;
-
 [[nodiscard]] PriceBounds no_arbitrage_bounds(Model model, const OptionInputs& inputs);
 
 [[nodiscard]] ImpliedVolatilityResult implied_volatility(const PricingEngine& engine, double target_price,

@@ -15,4 +15,6 @@ inline double norm_cdf(double x) noexcept {
     return 0.5 * std::erfc(-x * kInvSqrt2);
 }
 
+double norm_ppf(double p);
+
 }
